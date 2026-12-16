@@ -1,4 +1,6 @@
 #include <stdlib.h>
+#include <string.h>
+#include <assert.h>
 
 /**** ARENA ****/
 typedef struct {
@@ -50,10 +52,26 @@ void arena_free(Arena * a) {
         free(alloc.mem);
     }
     free(a->items);
-    a.items = NULL;
-    a.len = 0;
-    a.cap = 0;
+    a->items = NULL;
+    a->len = 0;
+    a->cap = 0;
 }
+
+#define vec_append(arena_ptr, vec_ptr, item) do {                       \
+    assert((vec_ptr));                                                  \
+    if((vec_ptr)->len + 1 >= (vec_ptr)->cap) {                          \
+        (vec_ptr)->cap = ((vec_ptr)->cap * 2) + 8;                      \
+        void * tmp = arena_alloc((arena_ptr), (vec_ptr)->cap * sizeof(*(vec_ptr)->items)); \
+        assert(tmp);                                                    \
+        if((vec_ptr)->items) {                                          \
+            memcpy(tmp, (vec_ptr)->items, (vec_ptr)->len * sizeof(*(vec_ptr)->items)); \
+        }                                                               \
+        (vec_ptr)->items = tmp;                                         \
+    }                                                                   \
+    assert((vec_ptr)->items);                                           \
+    (vec_ptr)->items[(vec_ptr)->len++] = item;                          \
+    } while (0)
+
 
 /**** TYPES ****/
 
@@ -102,3 +120,12 @@ struct Sexp {
     int cap;
 };
 
+int main () {
+    Arena a = {0};
+    TypeRegistry r = {0};
+    Type t = {0};
+    arena_alloc(&a, 1024);
+    vec_append(&a, &r, t);
+    arena_free(&a);
+    return 0;
+}

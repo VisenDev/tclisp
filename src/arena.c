@@ -1,8 +1,11 @@
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 #include <assert.h>
+#include <stdarg.h>
 
 #include "arena.h"
+#include "err.h"
 
 void * arena_alloc(Arena * a, unsigned long bytes) {
     Allocation alloc;
@@ -62,3 +65,37 @@ char * arena_strdup(Arena * a, const char * string) {
     memcpy(newstring, string, len+1);
     return newstring;
 }
+
+
+char * arena_sprintf(Arena * a, const char * fmt, ...) {
+    FILE * fp;
+    va_list args;
+    int count, err;
+    char * buf;
+    fp = tmpfile();
+    if(!fp) return NULL;
+    va_start(args, fmt);
+    vfprintf(fp, fmt, args);
+    va_end(args);
+    err = fseek(fp, 0, SEEK_END);
+    if(err == -1) {
+        fclose(fp);
+        return NULL;
+    }
+    count = ftell(fp);
+    buf = arena_alloc(a, count+1);
+    if(!buf) {
+        fclose(fp);
+        return NULL;
+    }
+    err = fseek(fp, 0, SEEK_SET);
+    if(err == -1) {
+        fclose(fp);
+        return NULL;
+    }
+    fread(buf, 1, count, fp);
+    buf[count] = '\0';
+    fclose(fp);
+    return buf;
+}
+
